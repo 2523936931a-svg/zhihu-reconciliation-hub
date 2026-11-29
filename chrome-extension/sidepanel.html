@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>知乎对账局 · 照妖镜</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <div class="panel-wrap">
+    <header class="header">
+      <div class="logo">知乎对账局 · 照妖镜</div>
+      <div class="sub">当前网页宣传 vs 知乎实测实时核查</div>
+    </header>
+
+    <div class="server-row">
+      <input id="apiBase" type="text" value="http://localhost:3001" placeholder="后端服务地址" />
+      <button id="scanBtn" type="button">扫描当前页面</button>
+    </div>
+
+    <div id="statusBox" class="status-box">点击「扫描当前页面」，自动抓取官网卖点并用知乎实测打假。</div>
+    <div id="resultRoot"></div>
+  </div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "知乎对账局 · 网页照妖镜",
+  "version": "1.0.0",
+  "description": "逛官网/电商/GitHub时一键抓取页面营销宣传语，联动知乎一线实测进行划线打假与暗坑预警。",
+  "permissions": ["activeTab", "scripting", "sidePanel"],
+  "host_permissions": ["http://localhost:3001/*", "https://*/*", "http://*/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "打开知乎照妖镜侧边栏"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}
