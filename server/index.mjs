@@ -74,6 +74,9 @@ const DEMO_QUOTA_ITEMS = [
   { APIID: 'question_discovery', APIName: '问题发现', TotalQuota: 500, TotalUsed: 8, RemainingQuota: 492 },
 ];
 
+const HOT_LIST_CACHE_TTL_MS = 30 * 60 * 1000;
+let hotTopicsCache = null;
+
 /**
  * 查询知乎开放平台当日实时额度（异常时平滑降级展示，绝不泄露密钥）
  */
@@ -99,7 +102,7 @@ app.get('/api/quota', async (_req, res) => {
 });
 
 /**
- * 获取适合对账的知乎热榜推荐选题
+ * 获取适合对账的知乎热榜推荐选题（内置 30 分钟缓存防刷新耗尽额度）
  */
 function safeErr(err, cfg) {
   return redactSecrets(err?.message || '服务处理异常', [cfg?.zhihuAccessSecret, cfg?.llmApiKey]);
@@ -109,6 +112,10 @@ app.get('/api/hot-topics', async (_req, res) => {
   const cfg = getServerConfig();
   if (!cfg.zhihuAccessSecret) {
     return res.json({ mode: 'demo', topics: DEMO_HOT_TOPICS });
+  }
+
+  if (hotTopicsCache && Date.now() - hotTopicsCache.cachedAt < HOT_LIST_CACHE_TTL_MS) {
+    return res.json({ mode: 'live', cached: true, topics: hotTopicsCache.topics });
   }
 
   try {
@@ -125,11 +132,23 @@ app.get('/api/hot-topics', async (_req, res) => {
       summary: item.Summary || '',
     }));
 
+    const topics = items.length > 0 ? items : DEMO_HOT_TOPICS;
+    if (items.length > 0) {
+      hotTopicsCache = { topics, cachedAt: Date.now() };
+    }
     return res.json({
       mode: 'live',
-      topics: items.length > 0 ? items : DEMO_HOT_TOPICS,
+      topics,
     });
   } catch (err) {
+    if (hotTopicsCache?.topics?.length) {
+      return res.json({
+        mode: 'live',
+        cached: true,
+        warning: safeErr(err, cfg),
+        topics: hotTopicsCache.topics,
+      });
+    }
     return res.json({
       mode: 'demo_fallback',
       warning: safeErr(err, cfg),

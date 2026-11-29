@@ -6,6 +6,7 @@ import {
   runTribunalInterjection,
   runXRayAnalysis,
   clearReconcileCache,
+  parseJsonResponse,
 } from '../server/reconcileEngine.mjs';
 import {
   buildDynamicDemoReport,
@@ -136,6 +137,38 @@ test('buildTcoModelForReport provides tailored models for all flagship cases', (
 
   const g20sTco = buildTcoModelForReport({ query: '石头 G20S 扫地机器人' });
   assert.equal(g20sTco.basePrice, 5399);
+});
+
+test('parseJsonResponse strips <think> tags and fenced markdown cleanly', () => {
+  const raw = `<think>分析下官方话术与实测差异 {临时思考}</think>\n\`\`\`json\n{"category":"评测","overview":{"verdictScore":82}}\n\`\`\``;
+  const parsed = parseJsonResponse(raw);
+  assert.equal(parsed.category, '评测');
+  assert.equal(parsed.overview.verdictScore, 82);
+});
+
+test('runReconciliation conserves zhihu_search quota when first search returns enough items', async () => {
+  let zhihuCalls = 0;
+  const report = await runReconciliation({
+    query: 'TestProduct',
+    config: { zhihuAccessSecret: 'mock_sec', llmApiKey: '' },
+    _deps: {
+      globalSearchFn: async () => ({ Items: [{ Title: 'Official', ContentText: 'Specs', Url: 'https://example.com' }] }),
+      zhihuSearchFn: async () => {
+        zhihuCalls += 1;
+        return {
+          Items: [
+            { Title: 'A', ContentText: '实测不错但略贵', Url: 'https://zhihu.com/1', AuthorName: 'u1', AuthorityLevel: '3', VoteUpCount: 100, CommentCount: 10, CommentInfoList: [] },
+            { Title: 'B', ContentText: '踩坑提醒', Url: 'https://zhihu.com/2', AuthorName: 'u2', AuthorityLevel: '2', VoteUpCount: 50, CommentCount: 8, CommentInfoList: [] },
+            { Title: 'C', ContentText: '长期复盘', Url: 'https://zhihu.com/3', AuthorName: 'u3', AuthorityLevel: '4', VoteUpCount: 200, CommentCount: 20, CommentInfoList: [] },
+          ],
+        };
+      },
+      recommendQuestionsFn: async () => ({ Items: [] }),
+      zhidaChatFn: async () => '{"category":"实测","isComparison":false,"overview":{"verdictScore":80,"hypeGapIndex":25,"verdictBadge":"ok","summary":"ok"},"radarScores":[{"dimension":"A","officialScore":90,"zhihuScore":80},{"dimension":"B","officialScore":90,"zhihuScore":80},{"dimension":"C","officialScore":90,"zhihuScore":80}],"reconciliationMatrix":[{"dimension":"性能","officialClaim":"好","zhihuReality":"稳","verdict":"verified","evidenceCount":3,"citations":[]}],"pitfalls":{"knownFlaws":["贵"],"marketingHypes":["无敌"],"suitableFor":["开发者"],"notSuitableFor":["小白"]},"alternatives":[],"followupPresets":[]}',
+    },
+  });
+  assert.equal(zhihuCalls, 1);
+  assert.equal(report.mode, 'live_zhida');
 });
 
 test('runSystemSelfCheck runs all 8 compliance and safety checks cleanly', async () => {

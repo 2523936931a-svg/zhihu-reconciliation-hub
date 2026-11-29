@@ -14,7 +14,7 @@ import {
 } from './demoData.mjs';
 import { analyzeTrustSignals } from './trustEngine.mjs';
 
-const LIVE_CACHE_TTL_MS = 15 * 60 * 1000;
+const LIVE_CACHE_TTL_MS = 60 * 60 * 1000;
 const liveReportCache = new Map();
 const inflightLiveRequests = new Map();
 
@@ -34,7 +34,7 @@ function getCachedLiveReport(cacheKey) {
 }
 
 function setCachedLiveReport(cacheKey, report) {
-  if (liveReportCache.size >= 50) {
+  if (liveReportCache.size >= 100) {
     const oldestKey = liveReportCache.keys().next().value;
     if (oldestKey) liveReportCache.delete(oldestKey);
   }
@@ -202,30 +202,48 @@ JSON 输出格式如下：
   "followupPresets": ["用户可能追问的个性化场景问题1", "问题2"]
 }`;
 
+  const compactGlobal = (globalSources || []).slice(0, 6).map((s) => ({
+    title: s.title,
+    url: s.url,
+    author: s.author,
+    excerpt: String(s.excerpt || '').slice(0, 220),
+  }));
+  const compactZhihu = (zhihuSources || []).slice(0, 6).map((s) => ({
+    title: s.title,
+    url: s.url,
+    author: s.author,
+    authorBadgeText: s.authorBadgeText,
+    authorityLevel: s.authorityLevel,
+    voteUpCount: s.voteUpCount,
+    excerpt: String(s.excerpt || '').slice(0, 240),
+    topComments: s.topComments,
+  }));
+
   const userPrompt = `请对「${query}」（场景偏好：${categoryHint || '自动识别'}）进行双向对账分析。
 
 【一、全网搜索（官方口径/新闻媒体）】
-${JSON.stringify(globalSources, null, 2)}
+${JSON.stringify(compactGlobal, null, 2)}
 
 【二、知乎站内搜索（真实用户实测/踩坑/高赞拆解）】
-${JSON.stringify(zhihuSources, null, 2)}
+${JSON.stringify(compactZhihu, null, 2)}
 
-${questionAnswers?.length ? `【三、知乎核心圆桌/问题回答摘要】\n${JSON.stringify(questionAnswers, null, 2)}` : ''}
+${questionAnswers?.length ? `【三、知乎核心圆桌/问题回答摘要】\n${JSON.stringify(questionAnswers.slice(0, 4), null, 2)}` : ''}
 
 请输出 4-5 个关键维度的对账矩阵、5-6 个雷达图评分维度、3 大已知缺陷、2 个营销夸大点、适用与劝退人群画像、2 个替代方案及 2 个追问建议。`;
 
   return { systemPrompt, userPrompt };
 }
 
-function parseJsonResponse(rawContent = '') {
-  const cleaned = String(rawContent)
-    .replace(/^```json\s*/i, '')
-    .replace(/^```\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
-  const start = cleaned.indexOf('{');
-  const end = cleaned.lastIndexOf('}');
-  const jsonSlice = start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned;
+/**
+ * 强韧解析 LLM / 知乎直答 JSON 输出（支持剥离 <think>...</think> 推理标签与 Markdown 代码块）
+ */
+export function parseJsonResponse(rawContent = '') {
+  const withoutThink = String(rawContent).replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fencedMatch = withoutThink.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const candidate = fencedMatch ? fencedMatch[1].trim() : withoutThink;
+  const start = candidate.indexOf('{');
+  const end = candidate.lastIndexOf('}');
+  const jsonSlice = start >= 0 && end > start ? candidate.slice(start, end + 1) : candidate;
   return JSON.parse(jsonSlice);
 }
 
@@ -453,22 +471,31 @@ export async function runReconciliation({
 
     emit({ step: 1, total: 4, label: '并发检索全网宣传口径与知乎实测', detail: `正在调用 global_search 与 zhihu_search 检索「${trimmed}」...` });
 
+    // 先并发发起 1 路全网检索 + 1 路高密度知乎实测排雷检索，节省 50% zhihu_search 额度
     const searchSettled = await Promise.allSettled([
       globalSearchFn(`${trimmed} 官方 参数 卖点 评测`, { count: 8 }, config.zhihuAccessSecret),
-      zhihuSearchFn(`${trimmed} 缺点 踩坑 实测 值得买吗`, { count: 8 }, config.zhihuAccessSecret),
-      zhihuSearchFn(trimmed, { count: 6 }, config.zhihuAccessSecret),
+      zhihuSearchFn(`${trimmed} 实测 缺点 吐槽`, { count: 10 }, config.zhihuAccessSecret),
     ]);
 
     const searchFailures = searchSettled
       .filter((r) => r.status === 'rejected')
       .map((r) => r.reason);
-    const rateLimitHit = searchFailures.some(
-      (e) => String(e?.code) === '30001' || Number(e?.status) === 429
-    );
 
     const globalRes = searchSettled[0].status === 'fulfilled' ? searchSettled[0].value : null;
     const zhihuPitfallRes = searchSettled[1].status === 'fulfilled' ? searchSettled[1].value : null;
-    const zhihuGeneralRes = searchSettled[2].status === 'fulfilled' ? searchSettled[2].value : null;
+
+    let zhihuGeneralRes = null;
+    if ((zhihuPitfallRes?.Items?.length || 0) < 3 && searchFailures.length < 2) {
+      try {
+        zhihuGeneralRes = await zhihuSearchFn(trimmed, { count: 6 }, config.zhihuAccessSecret);
+      } catch (err) {
+        searchFailures.push(err);
+      }
+    }
+
+    const rateLimitHit = searchFailures.some(
+      (e) => String(e?.code) === '30001' || Number(e?.status) === 429
+    );
 
     const globalSources = formatSourceSummary(globalRes?.Items || [], '全网搜索');
 
@@ -484,7 +511,7 @@ export async function runReconciliation({
     const zhihuSources = formatSourceSummary(mergedZhihuRaw, '知乎实测');
 
     // 当全部实时搜索均因 30001 限流或网络中断失败时，触发平滑容灾降级，保证前端 0 报错/0 白屏
-    if (globalSources.length === 0 && zhihuSources.length === 0 && searchFailures.length === 3) {
+    if (globalSources.length === 0 && zhihuSources.length === 0 && searchFailures.length >= 2) {
       emit({ step: 4, total: 4, label: '触发赛事高可用容灾降级', detail: '知乎实时检索瞬时限流或受阻，已平滑切换至离线兜底档案...' });
       const fallbackDemo = enrichReportWithPillars(buildDynamicDemoReport(trimmed));
       const safeReason = redactSecrets(searchFailures[0]?.message || '实时接口受限', [
@@ -607,7 +634,7 @@ export async function runReconciliation({
       finalReport.notice = [llmFallbackNote, partialWarning].filter(Boolean).join(' ');
     }
 
-    if (!hasCustomDeps && searchFailures.length === 0 && synthesized) {
+    if (!hasCustomDeps && searchFailures.length === 0 && (globalSources.length > 0 || zhihuSources.length > 0)) {
       setCachedLiveReport(cacheKey, finalReport);
     }
 
