@@ -16,6 +16,7 @@ import {
 import { analyzeTrustSignals } from '../server/trustEngine.mjs';
 import { runSystemSelfCheck } from '../server/selfCheck.mjs';
 import { ZhihuApiError, redactSecrets } from '../server/zhihuClient.mjs';
+import { seedCrowdVoteForQuery } from '../server/index.mjs';
 
 test('analyzeTrustSignals detects comment inversion and shill anomalies deterministically', () => {
   const trust = analyzeTrustSignals(
@@ -169,6 +170,30 @@ test('runReconciliation conserves zhihu_search quota when first search returns e
   });
   assert.equal(zhihuCalls, 1);
   assert.equal(report.mode, 'live_zhida');
+  assert.equal(report.crossLingualInsights?.enabled, true);
+  assert.ok(Array.isArray(report.crossLingualInsights?.bilingualKeywords));
+});
+
+test('runReconciliation attaches cross-lingual insights for global/tech targets', async () => {
+  const cursorReport = await runReconciliation({
+    query: 'Cursor vs Windsurf',
+    config: { zhihuAccessSecret: '', llmApiKey: '' },
+  });
+  assert.equal(cursorReport.crossLingualInsights?.enabled, true);
+  assert.ok(cursorReport.crossLingualInsights?.overseasBaseline);
+
+  const su7Report = await runReconciliation({
+    query: '小米 SU7',
+    config: { zhihuAccessSecret: '', llmApiKey: '' },
+  });
+  assert.equal(su7Report.crossLingualInsights?.enabled, false);
+});
+
+test('seedCrowdVoteForQuery returns tailored distinct community polls per topic', () => {
+  const su7Votes = seedCrowdVoteForQuery('小米 SU7');
+  const milvusVotes = seedCrowdVoteForQuery('Milvus vs Qdrant');
+  assert.notEqual(su7Votes.worthIt, milvusVotes.worthIt);
+  assert.notDeepEqual(su7Votes.notes, milvusVotes.notes);
 });
 
 test('runSystemSelfCheck runs all 8 compliance and safety checks cleanly', async () => {

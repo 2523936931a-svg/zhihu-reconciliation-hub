@@ -98,7 +98,64 @@ function buildTribunalRoundsFromMatrix(matrix = [], query = '') {
   });
 }
 
+function isCrossLingualTarget(query = '', category = '') {
+  const combined = `${query} ${category}`.trim();
+  const nonVsLatin = combined.replace(/\bvs\b/gi, '');
+  return (
+    /[A-Za-z]{3,}/.test(nonVsLatin) ||
+    /跨境|出海|港版|海外|香港|英语|GitHub|SaaS/i.test(combined)
+  );
+}
+
+function buildCrossLingualInsights(report, globalSources = [], matrix = []) {
+  const existing = report?.crossLingualInsights;
+  const targetCross = isCrossLingualTarget(report?.query, report?.category);
+  const englishCount = (globalSources || []).filter((s) =>
+    /[A-Za-z]{4,}\s+[A-Za-z]{4,}/.test(`${s.title || ''} ${s.excerpt || ''}`)
+  ).length;
+
+  const baseQuery = (report?.entityA || report?.query || '').replace(/[（(].*?[）)]/g, '').trim();
+  const defaultBilingualKeywords = [
+    `${baseQuery} official docs pricing limits`,
+    `${report?.query} 知乎 实测 吐槽`,
+  ];
+
+  if (existing && existing.enabled) {
+    return {
+      enabled: true,
+      englishSourceCount: Number(existing.englishSourceCount || Math.max(englishCount, globalSources.length || 2)),
+      bilingualKeywords:
+        Array.isArray(existing.bilingualKeywords) && existing.bilingualKeywords.length > 0
+          ? existing.bilingualKeywords
+          : defaultBilingualKeywords,
+      overseasBaseline: existing.overseasBaseline || matrix[0]?.officialClaim || '海外官方基准口径',
+      localRealityGap: existing.localRealityGap || matrix[0]?.zhihuReality || '知乎中文社区实测落差',
+    };
+  }
+
+  if (!targetCross && englishCount === 0) {
+    return { enabled: false };
+  }
+
+  const firstMatrix = matrix[0];
+
+  return {
+    enabled: true,
+    englishSourceCount: Math.max(englishCount, globalSources.length || 2),
+    bilingualKeywords: defaultBilingualKeywords,
+    overseasBaseline:
+      firstMatrix?.officialClaim ||
+      globalSources[0]?.excerpt ||
+      '海外官网及英文宣传文档多聚焦理想吞吐指标、低入门定价与开发者生态愿景。',
+    localRealityGap:
+      firstMatrix?.zhihuReality ||
+      report?.pitfalls?.knownFlaws?.[0] ||
+      '结合中文网络与知乎国内/湾区一线环境实测，网络合规、售后主体及本地化隐藏账单往往决定真实落地体验。',
+  };
+}
+
 function enrichReportWithPillars(report) {
+  const globalSources = report?.rawSources?.globalSources || [];
   const zhihuSources = report?.rawSources?.zhihuSources || [];
   const matrix = Array.isArray(report?.reconciliationMatrix)
     ? report.reconciliationMatrix.map((m) => ({
@@ -136,6 +193,7 @@ function enrichReportWithPillars(report) {
     reconciliationMatrix: matrix,
     overview,
     trustAnalysis,
+    crossLingualInsights: buildCrossLingualInsights(report, globalSources, matrix),
     tribunalRounds: buildTribunalRoundsFromMatrix(matrix, report.query),
     tcoModel: report.tcoModel || buildTcoModelForReport(report),
   };
@@ -199,7 +257,12 @@ JSON 输出格式如下：
   "alternatives": [
     { "name": "替代方案名称", "reason": "推荐替代的核心理由" }
   ],
-  "followupPresets": ["用户可能追问的个性化场景问题1", "问题2"]
+  "followupPresets": ["用户可能追问的个性化场景问题1", "问题2"],
+  "crossLingualInsights": {
+    "enabled": true,
+    "overseasBaseline": "若存在英文/海外官网口径，概括海外宣传基准（60字内）",
+    "localRealityGap": "对比中文知乎环境（如国内网络、合规、售后政策）的落差（60字内）"
+  }
 }`;
 
   const compactGlobal = (globalSources || []).slice(0, 6).map((s) => ({
@@ -452,7 +515,7 @@ export async function runReconciliation({
       emit({ step: 4, total: 4, label: '秒级恢复完整对账看板', detail: '已同步反水军引擎、控辩法庭与 TCO 算账器' });
       return {
         ...cached,
-        notice: cached.notice || '命中 15 分钟并发缓存，零额外消耗知乎 API 额度。',
+        notice: cached.notice || '命中 60 分钟并发缓存，零额外消耗知乎 API 额度。',
       };
     }
 
@@ -469,11 +532,21 @@ export async function runReconciliation({
     const getQuestionAnswersFn = _deps.getQuestionAnswersFn || getQuestionAnswers;
     const zhidaChatFn = _deps.zhidaChatFn || zhidaChat;
 
-    emit({ step: 1, total: 4, label: '并发检索全网宣传口径与知乎实测', detail: `正在调用 global_search 与 zhihu_search 检索「${trimmed}」...` });
+    const useCrossLingual = isCrossLingualTarget(trimmed, categoryHint);
+    const globalQuery = useCrossLingual
+      ? `${trimmed} official pricing benchmark limitations 官方评测`
+      : `${trimmed} 官方 参数 卖点 评测`;
+
+    emit({
+      step: 1,
+      total: 4,
+      label: useCrossLingual ? '并发跨语言检索全网官网 × 知乎中文实测' : '并发检索全网宣传口径与知乎实测',
+      detail: `正在调用 global_search（${useCrossLingual ? '中英双语口径' : '全网基线'}）与 zhihu_search 检索「${trimmed}」...`,
+    });
 
     // 先并发发起 1 路全网检索 + 1 路高密度知乎实测排雷检索，节省 50% zhihu_search 额度
     const searchSettled = await Promise.allSettled([
-      globalSearchFn(`${trimmed} 官方 参数 卖点 评测`, { count: 8 }, config.zhihuAccessSecret),
+      globalSearchFn(globalQuery, { count: 8 }, config.zhihuAccessSecret),
       zhihuSearchFn(`${trimmed} 实测 缺点 吐槽`, { count: 10 }, config.zhihuAccessSecret),
     ]);
 

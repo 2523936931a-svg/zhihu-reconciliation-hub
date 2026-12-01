@@ -9,10 +9,10 @@
 ## 五大核心亮点（冠军级融合架构）
 
 1. **Chrome 网页「照妖镜」侧边栏扩展（[chrome-extension/](file:///c:/Users/Administrator/Desktop/各类比赛/知乎黑客松大赛/chrome-extension)）+ Web 实验室**
-   - 浏览小米官网、京东商品页、Shopify 定价页或 GitHub 主页时，一键抓取网页核心营销卖点（DOM 文本），**直接在原网页宣传大字旁注射知乎实测打假批注**。
-   - Web 端同步内置「网页照妖镜实验室」，无需安装插件也可直接模拟体验网页划线打假效果。
-2. **可解释「反水军与情绪反转引擎」（[server/trustEngine.mjs](file:///c:/Users/Administrator/Desktop/各类比赛/知乎黑客松大赛/server/trustEngine.mjs)）**
+   - 浏览小米官网、京东商品页、Shopify 定价页或 GitHub 主页时，一键抓取网页核心营销卖点（DOM 文本），**直接在原网页宣传大字旁注射知乎实测打假批注**；Web 端支持一键复制公网后端地址联动扩展插件。
+2. **可解释「反水军与情绪反转引擎」+ 跨语言口径对账（[server/trustEngine.mjs](file:///c:/Users/Administrator/Desktop/各类比赛/知乎黑客松大赛/server/trustEngine.mjs)）**
    - 拒绝让大模型拍脑袋打分！直接基于知乎接口原生返回的 `AuthorityLevel`、`AuthorBadgeText`、`VoteUpCount`、`CommentCount`、`CommentInfoList` 等结构化字段，从**答主权威度、正文 vs 评论区反转度、赞评互动健康度、长期实测时间跨度**四个维度透明计算出「样本可信度」与「吹水指数」。
+   - 针对技术栈与湾区跨境出海标的自动并发对比**海外英文官网口径 × 知乎中文社区实测**，直观呈现跨语言预期差。
 3. **AI 控辩对峙法庭（[src/components/TribunalView.tsx](file:///c:/Users/Administrator/Desktop/各类比赛/知乎黑客松大赛/src/components/TribunalView.tsx)）**
    - 把枯燥表格转化为高张力的三方庭审质证：🟠 **官方宣传代表** 陈述参数 → 🔵 **知乎退货/踩坑质检员** 甩出拆机/保费/运维反证与评论区神吐槽 → ⚖️ **首席裁判官** 落锤定性；并支持用户当庭「插话质询」。
 4. **隐性总拥有成本（TCO）算账器（[src/components/TcoCalculator.tsx](file:///c:/Users/Administrator/Desktop/各类比赛/知乎黑客松大赛/src/components/TcoCalculator.tsx)）**
@@ -56,5 +56,13 @@ npm run doctor
 - **零密钥泄露防线**：`ZHIHU_ACCESS_SECRET` 严格仅在服务端代理使用；`.gitignore` 强制排除 `.env`，所有错误信息均经 `redactSecrets` 过滤。
 - **限流 `30001` 平滑降级与缓存**：内置 15 分钟 TTL 并发去重缓存，并在知乎开放平台触发 `30001` 限流/超时/外部 LLM 异常时自动执行多级平滑降级 + React `ErrorBoundary` 兜底，保证评委零崩溃、零白屏。
 
-## 部署说明（适配知乎 AiWorks / CloudBase / 云主机）
-本项目采用无外部数据库写入的 **React + Vite + Node.js (Express)** 架构，支持直接部署至**知乎 AiWorks** 或 CloudBase。
+## 部署说明（适配知乎 AiWorks / CloudBase / Docker 云主机）
+本项目采用无外部数据库写入的 **React + Vite + Node.js (Express)** 单体全栈架构，支持以下任意一种方式 3 分钟内获得公网链接：
+1. **容器化一键部署（内置 `Dockerfile` 与 `.dockerignore`）**：
+   ```bash
+   docker build -t zhihu-reconciliation-hub .
+   docker run -p 3001:3001 -e ZHIHU_ACCESS_SECRET=你的密钥 zhihu-reconciliation-hub
+   ```
+   可直接部署到 CloudBase 云托管、Railway、Render、Zeabur 或任意云服务器；`.dockerignore` 已严格排除 `.env` 与 `.git`。
+2. **知乎 AiWorks / Node 直接托管**：运行 `npm install && npm run build && npm start`（或配置环境变量 `ZHIHU_ACCESS_SECRET`、`PORT`）。
+3. **录制视频 & 路演脚本**：参见 [docs/演示视频与路演脚本.md](file:///c:/Users/Administrator/Desktop/各类比赛/知乎黑客松大赛/docs/演示视频与路演脚本.md) 与 [docs/产品说明计划书.md](file:///c:/Users/Administrator/Desktop/各类比赛/知乎黑客松大赛/docs/产品说明计划书.md)。

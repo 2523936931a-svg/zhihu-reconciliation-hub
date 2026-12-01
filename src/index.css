@@ -2203,3 +2203,137 @@ body {
   border-radius: 999px;
   text-align: center;
 }
+
+/* Cross-Lingual Insights */
+.cross-lingual-panel {
+  border-left: 4px solid #0ea5e9;
+}
+
+.cross-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.cross-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.cross-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .cross-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cross-col {
+  border-radius: 10px;
+  padding: 11px 14px;
+  font-size: 13px;
+}
+
+.cross-col p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.cross-col.overseas {
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+}
+
+.cross-col.localized {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+}
+
+.cross-kw-row {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.cross-kw-tag {
+  background: #f1f5f9;
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: #0369a1;
+}
+
+/* Tribunal Role Avatars */
+.role-tag {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.role-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.role-avatar.advocate {
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fdba74;
+}
+
+.role-avatar.challenger {
+  background: #dbeafe;
+  color: #0066ff;
+  border: 1px solid #93c5fd;
+}
+
+.role-avatar.judge {
+  background: #334155;
+  color: #fde047;
+  border: 1px solid #475569;
+}
+
+/* XRay Sync Bar & Footer */
+.xray-sync-bar {
+  margin-top: 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.app-footer {
+  max-width: 1200px;
+  margin: 26px auto 0;
+  padding: 14px 20px 0;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+}

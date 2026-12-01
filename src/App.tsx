@@ -19,7 +19,9 @@ import {
   Flame,
   Gauge,
   Gavel,
+  Globe,
   HelpCircle,
+  Languages,
   Layers,
   MessageSquarePlus,
   MessageSquareQuote,
@@ -904,6 +906,43 @@ export function App() {
                   </section>
                 )}
 
+                {/* 跨语言信息理解与对比（海外英文口径 vs 知乎中文实测） */}
+                {report.crossLingualInsights?.enabled && (
+                  <section className="panel cross-lingual-panel">
+                    <div className="cross-head">
+                      <div className="cross-title">
+                        <Languages size={17} />
+                        <strong>跨语言口径对账：海外英文资料 × 知乎中文社区实测</strong>
+                      </div>
+                      <div className="cross-tags">
+                        <span className="trust-pill blue">
+                          <Globe size={12} /> 覆盖英文/海外基准源 {report.crossLingualInsights.englishSourceCount || 2} 份
+                        </span>
+                      </div>
+                    </div>
+                    <div className="cross-grid">
+                      <div className="cross-col overseas">
+                        <div className="col-label">海外官网 / 英文 PR 口径</div>
+                        <p>{report.crossLingualInsights.overseasBaseline}</p>
+                      </div>
+                      <div className="cross-col localized">
+                        <div className="col-label">知乎国内 / 湾区环境实测落差</div>
+                        <p>{report.crossLingualInsights.localRealityGap}</p>
+                      </div>
+                    </div>
+                    {report.crossLingualInsights.bilingualKeywords?.length ? (
+                      <div className="cross-kw-row">
+                        <span>双语检索通道：</span>
+                        {report.crossLingualInsights.bilingualKeywords.map((kw) => (
+                          <code key={kw} className="cross-kw-tag">
+                            {kw}
+                          </code>
+                        ))}
+                      </div>
+                    ) : null}
+                  </section>
+                )}
+
                 {/* 反水军与情绪反转黑盒透视仪 */}
                 <TrustBreakdown analysis={report.trustAnalysis} />
 
@@ -1410,6 +1449,10 @@ export function App() {
           </div>
         )}
       </main>
+
+      <footer className="app-footer no-print">
+        知乎对账局 · 知乎黑客松 S3 参赛作品（赛道一：AI × 知识与探索）· 全链路由服务端安全代理知乎开放能力
+      </footer>
 
       {/* API 额度查询弹窗 */}
       {quotaOpen && (

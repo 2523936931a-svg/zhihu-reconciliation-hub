@@ -108,38 +108,38 @@ function safeErr(err, cfg) {
   return redactSecrets(err?.message || '服务处理异常', [cfg?.zhihuAccessSecret, cfg?.llmApiKey]);
 }
 
+async function loadAndCacheHotTopics(cfg) {
+  if (hotTopicsCache && Date.now() - hotTopicsCache.cachedAt < HOT_LIST_CACHE_TTL_MS) {
+    return { mode: 'live', cached: true, topics: hotTopicsCache.topics };
+  }
+  const data = await getHotList({ limit: 15 }, cfg.zhihuAccessSecret);
+  const rawItems = data?.Items || [];
+  const items = rawItems.slice(0, 8).map((item, idx) => ({
+    id: `live-hot-${idx}`,
+    title: item.Title || '知乎热榜话题',
+    category: '知乎热榜 · 实时话题',
+    heat: `热榜 Top ${idx + 1}`,
+    query: (item.Title || '').replace(/[？?！!].*$/, '').slice(0, 28),
+    tag: '实时热榜',
+    url: item.Url || '',
+    summary: item.Summary || '',
+  }));
+  const topics = items.length > 0 ? items : DEMO_HOT_TOPICS;
+  if (items.length > 0) {
+    hotTopicsCache = { topics, cachedAt: Date.now() };
+  }
+  return { mode: 'live', topics };
+}
+
 app.get('/api/hot-topics', async (_req, res) => {
   const cfg = getServerConfig();
   if (!cfg.zhihuAccessSecret) {
     return res.json({ mode: 'demo', topics: DEMO_HOT_TOPICS });
   }
 
-  if (hotTopicsCache && Date.now() - hotTopicsCache.cachedAt < HOT_LIST_CACHE_TTL_MS) {
-    return res.json({ mode: 'live', cached: true, topics: hotTopicsCache.topics });
-  }
-
   try {
-    const data = await getHotList({ limit: 15 }, cfg.zhihuAccessSecret);
-    const rawItems = data?.Items || [];
-    const items = rawItems.slice(0, 8).map((item, idx) => ({
-      id: `live-hot-${idx}`,
-      title: item.Title || '知乎热榜话题',
-      category: '知乎热榜 · 实时话题',
-      heat: `热榜 Top ${idx + 1}`,
-      query: (item.Title || '').replace(/[？?！!].*$/, '').slice(0, 28),
-      tag: '实时热榜',
-      url: item.Url || '',
-      summary: item.Summary || '',
-    }));
-
-    const topics = items.length > 0 ? items : DEMO_HOT_TOPICS;
-    if (items.length > 0) {
-      hotTopicsCache = { topics, cachedAt: Date.now() };
-    }
-    return res.json({
-      mode: 'live',
-      topics,
-    });
+    const result = await loadAndCacheHotTopics(cfg);
+    return res.json(result);
   } catch (err) {
     if (hotTopicsCache?.topics?.length) {
       return res.json({
@@ -261,18 +261,81 @@ app.post('/api/xray', async (req, res) => {
 });
 
 /**
- * 知乎众测共创投票与实测弹幕补充
+ * 知乎众测共创投票与实测弹幕补充（按行业/标的差异化预置基准共识）
  */
+const CROWD_VOTE_SEEDS = [
+  {
+    match: /su7|小米汽车/i,
+    worthIt: 142,
+    pitfall: 46,
+    notes: [
+      '深圳南山车主实测：夏季暴晒必须装物理遮阳帘，高速续航达成率约 75% 算很扎实。',
+      '提醒关注首年商业险报价，性能版部分地区报价接近 8k+。',
+    ],
+  },
+  {
+    match: /milvus|qdrant|向量/i,
+    worthIt: 64,
+    pitfall: 51,
+    notes: [
+      '小团队千万别迷信分布式全家桶：百万级 RAG 单机 Qdrant 比多组件集群省下两天/月运维。',
+      '压测过百亿级多租户场景，Milvus 分布式扩容上限确实高，前提是有专职 Infra。',
+    ],
+  },
+  {
+    match: /cursor|windsurf/i,
+    worthIt: 95,
+    pitfall: 38,
+    notes: [
+      '重度重构一天能刷掉上百次 Fast request，高频重构期一定要提前算超额包成本。',
+      '大仓库上下文索引很稳，但关键架构重构记得锁小范围 diff。',
+    ],
+  },
+  {
+    match: /shopify|woocommerce|出海/i,
+    worthIt: 58,
+    pitfall: 44,
+    notes: [
+      '湾区跨境卖家提醒：国内执照接第三方收款叠加 2% 抽佣 + 必装插件，月账单常破 $200。',
+      '跑量品牌一定做好香港公司主体与履约合规防二审封店。',
+    ],
+  },
+  {
+    match: /港版|国行|iphone|mate/i,
+    worthIt: 73,
+    pitfall: 49,
+    notes: [
+      '深港通勤买港版确实立省千余元，但保修需保留原始机打发票且留意 AI 地区锁策略。',
+      '折叠屏强烈建议官方碎屏险，内屏维修单次开销太高。',
+    ],
+  },
+];
+
+export function seedCrowdVoteForQuery(query = '') {
+  const q = String(query || '').trim() || 'default';
+  const preset = CROWD_VOTE_SEEDS.find((s) => s.match.test(q));
+  if (preset) {
+    return {
+      worthIt: preset.worthIt,
+      pitfall: preset.pitfall,
+      notes: [...preset.notes],
+    };
+  }
+  let hash = 0;
+  for (let i = 0; i < q.length; i += 1) {
+    hash = (hash * 31 + q.charCodeAt(i)) % 997;
+  }
+  return {
+    worthIt: 24 + (hash % 47),
+    pitfall: 11 + (hash % 23),
+    notes: [`「${q}」实测提示：建议优先排查知乎高赞评论区提到的隐藏维护开销再下单。`],
+  };
+}
+
 function getVoteBucket(query) {
   const key = String(query || '').trim() || 'default';
   if (!crowdVotesStore.has(key)) {
-    crowdVotesStore.set(key, {
-      worthIt: 28,
-      pitfall: 19,
-      notes: [
-        '实测补充：买前先来这里跑一遍对账确实省掉不少踩坑交学费的钱。',
-      ],
-    });
+    crowdVotesStore.set(key, seedCrowdVoteForQuery(key));
   }
   return crowdVotesStore.get(key);
 }
@@ -316,6 +379,15 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isMain) {
   app.listen(PORT, () => {
     console.log(`[知乎对账局] 后端服务已启动: http://localhost:${PORT}`);
+    const cfg = getServerConfig();
+    if (cfg.zhihuAccessSecret && process.env.DISABLE_WARMUP !== '1') {
+      setTimeout(() => {
+        Promise.allSettled([
+          loadAndCacheHotTopics(cfg),
+          runReconciliation({ query: '小米 SU7', config: cfg }),
+        ]).catch(() => {});
+      }, 600);
+    }
   });
 }
 

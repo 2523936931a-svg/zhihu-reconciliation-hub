@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Chrome, Eye, Globe, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Chrome, Copy, Eye, Globe, ShieldAlert } from 'lucide-react';
 import { XRayDemoPage, XRayResult } from '../types';
 
 interface XRaySimulatorProps {
@@ -13,7 +13,20 @@ export const XRaySimulator: React.FC<XRaySimulatorProps> = ({ demoPages }) => {
   const [customClaims, setCustomClaims] = useState((activePage?.claims || []).join('\n'));
   const [loading, setLoading] = useState(false);
   const [scanError, setScanError] = useState('');
+  const [copiedOrigin, setCopiedOrigin] = useState(false);
   const [result, setResult] = useState<XRayResult | null>(null);
+
+  const serverOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3001';
+
+  const handleCopyOrigin = async () => {
+    try {
+      await navigator.clipboard.writeText(serverOrigin);
+      setCopiedOrigin(true);
+      setTimeout(() => setCopiedOrigin(false), 2000);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
 
   const runScan = async (overrideTitle?: string, overrideClaims?: string, overrideUrl?: string) => {
     const targetTitle = overrideTitle ?? customTitle;
@@ -79,6 +92,16 @@ export const XRaySimulator: React.FC<XRaySimulatorProps> = ({ demoPages }) => {
           <div className="chrome-pill">
             <Chrome size={15} /> 已内置 Manifest V3 插件：<code>chrome-extension/</code>
           </div>
+        </div>
+
+        <div className="xray-sync-bar">
+          <span>
+            Chrome 插件联动服务地址：<code>{serverOrigin}</code>（加载 <code>chrome-extension/</code> 后粘贴即可在任意真实网页打假）
+          </span>
+          <button type="button" className="btn-secondary" onClick={handleCopyOrigin}>
+            {copiedOrigin ? <Check size={14} /> : <Copy size={14} />}
+            {copiedOrigin ? '已复制接口地址' : '复制给 Chrome 插件使用'}
+          </button>
         </div>
 
         <div className="preset-row" style={{ marginTop: 12 }}>

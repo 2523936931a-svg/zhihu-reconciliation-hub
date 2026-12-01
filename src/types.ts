@@ -88,6 +88,14 @@ export interface TcoModel {
   itemsTemplate: Array<{ name: string; formula: string }>;
 }
 
+export interface CrossLingualInsights {
+  enabled: boolean;
+  englishSourceCount?: number;
+  bilingualKeywords?: string[];
+  overseasBaseline?: string;
+  localRealityGap?: string;
+}
+
 export interface ReconciliationReport {
   query: string;
   category: string;
@@ -118,6 +126,7 @@ export interface ReconciliationReport {
     zhihuSources: RawSourceItem[];
   };
   trustAnalysis?: TrustAnalysis;
+  crossLingualInsights?: CrossLingualInsights;
   tribunalRounds?: TribunalRound[];
   tcoModel?: TcoModel;
 }

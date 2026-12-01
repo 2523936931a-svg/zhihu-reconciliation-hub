@@ -13,6 +13,40 @@ interface CustomInterjection {
   judgeRuling: string;
 }
 
+const RoleAvatar: React.FC<{ variant: 'advocate' | 'challenger' | 'judge' }> = ({ variant }) => {
+  if (variant === 'advocate') {
+    return (
+      <span className="role-avatar advocate" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2">
+          <path d="M3 11l14-6v14L3 13v-2z" />
+          <path d="M17 9a4 4 0 0 1 0 6" />
+        </svg>
+      </span>
+    );
+  }
+  if (variant === 'challenger') {
+    return (
+      <span className="role-avatar challenger" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M21 21l-4.35-4.35" />
+          <path d="M8.5 11.5l1.8 1.8 3.6-3.6" />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <span className="role-avatar judge" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2">
+        <path d="M12 3v18" />
+        <path d="M5 7h14" />
+        <path d="M3 14l2-7 2 7a2 2 0 0 1-4 0z" />
+        <path d="M17 14l2-7 2 7a2 2 0 0 1-4 0z" />
+      </svg>
+    </span>
+  );
+};
+
 export const TribunalView: React.FC<TribunalViewProps> = ({ report }) => {
   const rounds: TribunalRound[] = report.tribunalRounds || [];
   const [activeRound, setActiveRound] = useState<number | 'all'>('all');
@@ -92,12 +126,16 @@ export const TribunalView: React.FC<TribunalViewProps> = ({ report }) => {
 
               <div className="debate-grid">
                 <div className="debate-bubble advocate">
-                  <div className="role-tag orange">🟠 {r.advocate.role}</div>
+                  <div className="role-tag orange">
+                    <RoleAvatar variant="advocate" /> {r.advocate.role}
+                  </div>
                   <p>{r.advocate.statement}</p>
                 </div>
 
                 <div className="debate-bubble challenger">
-                  <div className="role-tag blue">🔵 {r.challenger.role}</div>
+                  <div className="role-tag blue">
+                    <RoleAvatar variant="challenger" /> {r.challenger.role}
+                  </div>
                   <p>{r.challenger.statement}</p>
                   {r.challenger.citation && (
                     <div className="debate-cite">
@@ -116,7 +154,7 @@ export const TribunalView: React.FC<TribunalViewProps> = ({ report }) => {
               </div>
 
               <div className="judge-ruling">
-                <ShieldAlert size={15} />
+                <RoleAvatar variant="judge" />
                 <strong>{r.judge.role}：</strong>
                 <span>{r.judge.ruling}</span>
               </div>
@@ -184,16 +222,20 @@ export const TribunalView: React.FC<TribunalViewProps> = ({ report }) => {
                 </div>
                 <div className="debate-grid">
                   <div className="debate-bubble advocate">
-                    <div className="role-tag orange">🟠 官方代表回应</div>
+                    <div className="role-tag orange">
+                      <RoleAvatar variant="advocate" /> 官方代表回应
+                    </div>
                     <p>{item.advocateSpeech}</p>
                   </div>
                   <div className="debate-bubble challenger">
-                    <div className="role-tag blue">🔵 知乎质检员反驳</div>
+                    <div className="role-tag blue">
+                      <RoleAvatar variant="challenger" /> 知乎质检员反驳
+                    </div>
                     <p>{item.challengerSpeech}</p>
                   </div>
                 </div>
                 <div className="judge-ruling">
-                  <Gavel size={15} />
+                  <RoleAvatar variant="judge" />
                   <strong>裁判官落锤：</strong>
                   <span>{item.judgeRuling}</span>
                 </div>
