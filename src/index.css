@@ -152,11 +152,12 @@ body {
 }
 
 .hero-card {
-  background: linear-gradient(135deg, #ffffff 0%, #eff5ff 100%);
+  background: radial-gradient(circle at 92% 8%, rgba(0, 102, 255, 0.08) 0%, transparent 42%),
+    linear-gradient(135deg, #ffffff 0%, #eff5ff 100%);
   border: 1px solid #dbeafe;
   border-radius: 18px;
   padding: 24px 28px;
-  box-shadow: var(--shadow);
+  box-shadow: 0 10px 30px rgba(0, 102, 255, 0.06), 0 2px 8px rgba(15, 23, 42, 0.03);
 }
 
 .hero-top-row {
@@ -2336,4 +2337,20 @@ body {
   text-align: center;
   font-size: 12px;
   color: #94a3b8;
+}
+
+.matrix-card,
+.tribunal-round-card,
+.trust-factor-card,
+.alt-card {
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.matrix-card:hover,
+.tribunal-round-card:hover,
+.trust-factor-card:hover,
+.alt-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+  border-color: #cbd5e1;
 }
