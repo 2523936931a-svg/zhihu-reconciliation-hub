@@ -8,6 +8,7 @@ import { getHotList, getQuota, ZhihuApiError, redactSecrets } from './zhihuClien
 import { DEMO_HOT_TOPICS, PRESET_CATEGORIES, XRAY_DEMO_PAGES } from './demoData.mjs';
 import {
   runReconciliation,
+  runFastLiveReconciliation,
   runFollowUp,
   runTribunalInterjection,
   runXRayAnalysis,
@@ -153,6 +154,30 @@ app.get('/api/hot-topics', async (_req, res) => {
       mode: 'demo_fallback',
       warning: safeErr(err, cfg),
       topics: DEMO_HOT_TOPICS,
+    });
+  }
+});
+
+/**
+ * 极速实时接口（<2s，保障 CloudBase SCF / AI Works 3 秒网关永不超时）
+ */
+app.post('/api/reconcile/fast', async (req, res) => {
+  const { query, categoryHint } = req.body || {};
+  const cfg = getServerConfig();
+
+  try {
+    const report = await runFastLiveReconciliation({
+      query,
+      categoryHint,
+      config: cfg,
+    });
+    return res.json({ ok: true, report });
+  } catch (err) {
+    const status = err instanceof ZhihuApiError ? err.status : 500;
+    return res.status(status).json({
+      ok: false,
+      error: safeErr(err, cfg) || '极速对账失败，请稍后重试',
+      code: err.code || 'RECONCILE_FAST_ERROR',
     });
   }
 });
@@ -377,14 +402,14 @@ if (fs.existsSync(DIST_DIR)) {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isMain) {
-  app.listen(PORT, () => {
+  app.listen(PORT, '0.0.0.0', () => {
     console.log(`[知乎对账局] 后端服务已启动: http://localhost:${PORT}`);
     const cfg = getServerConfig();
     if (cfg.zhihuAccessSecret && process.env.DISABLE_WARMUP !== '1') {
       setTimeout(() => {
         Promise.allSettled([
           loadAndCacheHotTopics(cfg),
-          runReconciliation({ query: '小米 SU7', config: cfg }),
+          runFastLiveReconciliation({ query: '小米 SU7', config: cfg }),
         ]).catch(() => {});
       }, 600);
     }

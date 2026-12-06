@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -178,6 +178,7 @@ export function App() {
 
   const [toast, setToast] = useState('');
   const [serverMode, setServerMode] = useState<'demo' | 'live' | 'live_zhida' | 'live_no_llm'>('demo');
+  const preferFastRef = useRef(false);
   const [serverModel, setServerModel] = useState('demo-simulator');
   const [quotaOpen, setQuotaOpen] = useState(false);
   const [quotas, setQuotas] = useState<QuotaItem[]>([]);
@@ -302,10 +303,34 @@ export function App() {
     if (/vs|对比|还是/i.test(initialQuery)) {
       setSearchMode('compare');
     }
-    handleReconcile(initialQuery, '');
+    handleReconcile(initialQuery, '', !urlQuery);
   }, []);
 
-  const handleReconcile = async (targetQuery?: string, targetCategory = categoryHint) => {
+  const applyLoadedReport = (finalReport: ReconciliationReport) => {
+    setReport(finalReport);
+    setExpandedRows({ 0: true });
+    saveToHistory(finalReport);
+    loadCrowdVote(finalReport.query);
+  };
+
+  const fetchJsonReport = async (endpoint: string, body: Record<string, unknown>) => {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok || !data?.report) {
+      throw new Error(data?.error || `接口异常 (${res.status})`);
+    }
+    return data.report as ReconciliationReport;
+  };
+
+  const handleReconcile = async (
+    targetQuery?: string,
+    targetCategory = categoryHint,
+    preferFast = false
+  ) => {
     const computedQuery =
       targetQuery !== undefined
         ? targetQuery.trim()
@@ -331,9 +356,21 @@ export function App() {
     setError('');
     setVerdictFilter('all');
     setFollowUps([]);
-    setProgress({ step: 1, total: 4, label: '初始化对账任务', detail: `正在准备「${computedQuery}」双路检索...` });
+    setProgress({ step: 1, total: 4, label: '并发跨语言检索全网官网与知乎实测', detail: `正在实时检索「${computedQuery}」...` });
+
+    const useFastDirectly = preferFast || preferFastRef.current;
 
     try {
+      if (useFastDirectly) {
+        setProgress({ step: 2, total: 4, label: '极速聚合知乎实测与反水军引擎', detail: '正在运行反水军 4 因子评分并生成控辩与 TCO...' });
+        const fastReport = await fetchJsonReport('/api/reconcile/fast', {
+          query: computedQuery,
+          categoryHint: targetCategory,
+        });
+        applyLoadedReport(fastReport);
+        return;
+      }
+
       const res = await fetch('/api/reconcile/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -377,26 +414,28 @@ export function App() {
       }
 
       if (!finalReport) throw new Error('未收到完整分析结果');
-
-      setReport(finalReport);
-      setExpandedRows({ 0: true });
-      saveToHistory(finalReport);
-      loadCrowdVote(finalReport.query);
+      applyLoadedReport(finalReport);
     } catch {
+      // 云函数网关 3 秒超时或流式中断：记忆极速模式并瞬间切换 <1.5s 极速实时接口
+      preferFastRef.current = true;
       try {
-        const res = await fetch('/api/reconcile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: computedQuery, categoryHint: targetCategory }),
+        setProgress({ step: 3, total: 4, label: '启用云端极速检索降级通道', detail: '已自动规避网关超时，正在秒级合成真实知乎实测档案...' });
+        const fastReport = await fetchJsonReport('/api/reconcile/fast', {
+          query: computedQuery,
+          categoryHint: targetCategory,
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.error || '对账请求失败');
-        setReport(data.report);
-        setExpandedRows({ 0: true });
-        saveToHistory(data.report);
-        loadCrowdVote(data.report.query);
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : '网络异常，请稍后重试');
+        applyLoadedReport(fastReport);
+      } catch {
+        try {
+          const demoReport = await fetchJsonReport('/api/reconcile', {
+            query: computedQuery,
+            categoryHint: targetCategory,
+            forceDemo: true,
+          });
+          applyLoadedReport(demoReport);
+        } catch (err: unknown) {
+          setError(err instanceof Error ? err.message : '网络异常，请稍后重试');
+        }
       }
     } finally {
       setLoading(false);

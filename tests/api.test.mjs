@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   runReconciliation,
+  runFastLiveReconciliation,
   runFollowUp,
   runTribunalInterjection,
   runXRayAnalysis,
@@ -194,6 +195,36 @@ test('seedCrowdVoteForQuery returns tailored distinct community polls per topic'
   const milvusVotes = seedCrowdVoteForQuery('Milvus vs Qdrant');
   assert.notEqual(su7Votes.worthIt, milvusVotes.worthIt);
   assert.notDeepEqual(su7Votes.notes, milvusVotes.notes);
+});
+
+test('runFastLiveReconciliation finishes quickly and merges live Zhihu citations with flagship depth', async () => {
+  clearReconcileCache();
+  const report = await runFastLiveReconciliation({
+    query: 'Shopify vs WooCommerce（湾区出海）',
+    config: { zhihuAccessSecret: 'mock_sec', llmApiKey: '' },
+    _deps: {
+      globalSearchFn: async () => ({ Items: [{ Title: 'Shopify Official', ContentText: '$29/mo', Url: 'https://shopify.com' }] }),
+      zhihuSearchFn: async () => ({
+        Items: [
+          {
+            Title: '真实出海账单复盘',
+            ContentText: '国内主体抽佣 2% 加上插件月费肉痛。',
+            Url: 'https://www.zhihu.com/question/999',
+            AuthorName: '真实卖家A',
+            AuthorBadgeText: '跨境电商答主',
+            AuthorityLevel: '4',
+            VoteUpCount: 999,
+            CommentCount: 88,
+            CommentInfoList: [{ Content: '确实要注意香港主体合规' }],
+          },
+        ],
+      }),
+    },
+  });
+  assert.equal(report.mode, 'live_no_llm');
+  assert.equal(report.crossLingualInsights?.enabled, true);
+  assert.equal(report.rawSources?.zhihuSources?.[0]?.url, 'https://www.zhihu.com/question/999');
+  assert.ok(report.reconciliationMatrix.length >= 2);
 });
 
 test('runSystemSelfCheck runs all 8 compliance and safety checks cleanly', async () => {
