@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Chrome, Copy, Eye, Globe, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Chrome, Copy, Download, Eye, Globe, ShieldAlert } from 'lucide-react';
 import { XRayDemoPage, XRayResult } from '../types';
 
 interface XRaySimulatorProps {
@@ -96,12 +96,22 @@ export const XRaySimulator: React.FC<XRaySimulatorProps> = ({ demoPages }) => {
 
         <div className="xray-sync-bar">
           <span>
-            Chrome 插件联动服务地址：<code>{serverOrigin}</code>（加载 <code>chrome-extension/</code> 后粘贴即可在任意真实网页打假）
+            Chrome 插件联动服务地址：<code>{serverOrigin}</code>（下载解压后在 <code>chrome://extensions</code> 加载即可在任意网页打假）
           </span>
-          <button type="button" className="btn-secondary" onClick={handleCopyOrigin}>
-            {copiedOrigin ? <Check size={14} /> : <Copy size={14} />}
-            {copiedOrigin ? '已复制接口地址' : '复制给 Chrome 插件使用'}
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <a
+              href="/chrome-extension.zip"
+              download="zhihu-xray-chrome-extension.zip"
+              className="btn-secondary"
+              style={{ textDecoration: 'none' }}
+            >
+              <Download size={14} /> 一键下载 Chrome 插件 (.zip)
+            </a>
+            <button type="button" className="btn-secondary" onClick={handleCopyOrigin}>
+              {copiedOrigin ? <Check size={14} /> : <Copy size={14} />}
+              {copiedOrigin ? '已复制接口地址' : '复制给 Chrome 插件使用'}
+            </button>
+          </div>
         </div>
 
         <div className="preset-row" style={{ marginTop: 12 }}>
