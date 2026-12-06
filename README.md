@@ -17,8 +17,8 @@
 
 ## 五大核心亮点（差异化架构）
 
-1. **Chrome 网页「照妖镜」侧边栏扩展（[`chrome-extension/`](chrome-extension/)）+ Web 实验室**
-   - 浏览小米官网、京东商品页、Shopify 定价页或 GitHub 主页时，一键抓取网页核心营销卖点（DOM 文本），**直接在原网页宣传大字旁注射知乎实测打假批注**；Web 端内置实验室并支持一键复制部署地址联动扩展插件。
+1. **Chrome 网页「照妖镜」侧边栏扩展（[`chrome-extension/`](chrome-extension/)）+ Web 实验室 + 一键打包下载**
+   - 浏览小米官网、京东商品页、Shopify 定价页或 GitHub 主页时，一键抓取网页核心营销卖点（DOM 文本），**直接在原网页宣传大字旁注射知乎实测打假批注**；Web 端内置照妖镜实验室，支持**一键下载 `zhihu-xray-chrome-extension.zip`**（[`public/chrome-extension.zip`](public/chrome-extension.zip)）及一键复制部署地址联动扩展插件。
 2. **可解释「反水军与情绪反转引擎」+ 跨语言口径对账（[`server/trustEngine.mjs`](server/trustEngine.mjs)）**
    - 拒绝让大模型拍脑袋打分！直接基于知乎接口原生返回的 `AuthorityLevel`、`AuthorBadgeText`、`VoteUpCount`、`CommentCount`、`CommentInfoList` 等结构化字段，从**答主权威度、正文 vs 评论区反转度、赞评互动健康度、长期实测时间跨度**四个维度透明计算出「样本可信度」与「吹水指数」。
    - 针对技术栈与湾区跨境出海标的自动并发对比**海外英文官网口径 × 知乎中文社区实测**，直观呈现跨语言预期差。
@@ -60,6 +60,7 @@ flowchart LR
 
 ```text
 ├── chrome-extension/        # Chrome Manifest V3 网页照妖镜侧边栏插件
+├── public/                  # 静态资源（含 Chrome 插件一键安装包 chrome-extension.zip）
 ├── docs/                    # 产品说明计划书 & 2分钟演示/路演脚本
 ├── scripts/doctor.mjs       # CLI 8项深度自检与合规审计工具
 ├── server/
@@ -93,9 +94,10 @@ cp .env.example .env
 - 如同时配置 `LLM_API_KEY`，则优先使用指定兼容大模型。
 
 ### 3. 加载 Chrome 网页照妖镜插件
-1. 打开 Chrome 浏览器地址栏输入 `chrome://extensions/` 并开启右上角 **开发者模式**；
-2. 点击 **加载已解压的扩展程序**，选择本项目下的 [`chrome-extension/`](chrome-extension/) 文件夹；
-3. 浏览任意官网/电商/GitHub 页面时点击插件图标打开侧边栏，填入本机或公网部署地址，点击「扫描当前页面」即可现场打假！
+1. 在 Web 工作台「照妖镜实验室」点击 **一键下载 Chrome 插件 (.zip)**，或直接使用本项目下的 [`chrome-extension/`](chrome-extension/) 文件夹；
+2. 打开 Chrome 浏览器地址栏输入 `chrome://extensions/` 并开启右上角 **开发者模式**；
+3. 点击 **加载已解压的扩展程序**，选择解压后的插件目录（或 [`chrome-extension/`](chrome-extension/)）；
+4. 浏览任意官网/电商/GitHub 页面时点击插件图标打开侧边栏，填入本机或公网部署地址，点击「扫描当前页面」即可现场打假！
 
 ### 4. 运行自动化测试与 8 项合规自检
 ```bash
