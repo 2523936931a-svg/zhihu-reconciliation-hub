@@ -7,6 +7,10 @@ node_modules/
 .env.*.local
 !.env.example
 
+# Local AI Works deployment staging (contains injected build runtimeConfig)
+_aiworks/
+SUBMITTED.md
+
 # Build & logs
 dist/
 *.log
